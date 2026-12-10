@@ -15,3 +15,17 @@ export function emptyState({ title, text }) {
     h('p', { class: 'empty-title' }, title),
     text && h('p', null, text));
 }
+
+// A titled list of task rows, with an inviting empty line and an optional footer (add button).
+export function taskSection({ title, count = null, rows, empty = null, footer = null, className = '' }) {
+  return h('section', { class: `task-section ${className}`.trim() },
+    h('div', { class: 'section-head' },
+      h('h2', null, title),
+      count !== null && h('span', { class: 'section-count' }, count)),
+    rows.length ? h('ul', { class: 'task-list' }, rows) : (empty && h('p', { class: 'section-empty' }, empty)),
+    footer);
+}
+
+export function addButton(label, attrs) {
+  return h('button', { class: 'add-row', type: 'button', ...attrs }, icon('plus'), label);
+}

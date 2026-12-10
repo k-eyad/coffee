@@ -11,12 +11,14 @@ export const START = 'today';
 export const ROUTES = {
   today: { tab: 'today', load: () => import('./views/today.js') },
   week: { tab: 'week', load: () => import('./views/week.js') },
+  inbox: { tab: 'week', load: () => import('./views/inbox.js') },
   english: { tab: 'english', load: () => import('./views/english.js') },
   notes: { tab: 'notes', load: () => import('./views/notes.js') },
   more: { tab: 'more', load: () => import('./views/more.js') },
   settings: { tab: 'more', load: () => import('./views/settings.js') },
-  // Phase 0 placeholders for the screens listed under «المزيد».
-  university: { tab: 'more', load: () => import('./views/placeholder.js') },
+  university: { tab: 'more', load: () => import('./views/university.js') },
+  onboarding: { tab: null, load: () => import('./views/onboarding.js') },
+  // Placeholders for the screens under «المزيد» that arrive in later phases.
   ideas: { tab: 'more', load: () => import('./views/placeholder.js') },
   review: { tab: 'more', load: () => import('./views/placeholder.js') },
   stats: { tab: 'more', load: () => import('./views/placeholder.js') },
@@ -69,10 +71,11 @@ export function planOpen(state, name, param = null) {
 export function planUp(route, state) {
   const { fromStart, depth } = normalize(state);
   if (depth > 0) return { type: 'back' };
-  return { type: 'replace', name: ROUTES[route.name].tab, state: { fromStart, depth: 0 } };
+  return { type: 'replace', name: ROUTES[route.name].tab ?? START, state: { fromStart, depth: 0 } };
 }
 
-export function createRouter({ outlet, tabbar }) {
+// guard(route) may return another route name to redirect to (e.g. onboarding on first run).
+export function createRouter({ outlet, tabbar, guard = () => null }) {
   let cleanup = null;
   let pendingTab = null;
   let renderId = 0;
@@ -113,14 +116,16 @@ export function createRouter({ outlet, tabbar }) {
 
   async function render() {
     const route = currentRoute();
-    if (!route) {
-      history.replaceState({ fromStart: false, depth: 0 }, '', toHash(START));
+    const redirect = route ? guard(route) : START;
+    if (!route || (redirect && redirect !== route.name)) {
+      history.replaceState({ fromStart: false, depth: 0 }, '', toHash(redirect ?? START));
       render();
       return;
     }
     const id = ++renderId;
     const def = ROUTES[route.name];
     markTab(def.tab);
+    document.body.dataset.route = route.name;
     let view;
     try {
       view = await def.load();
@@ -164,9 +169,17 @@ export function createRouter({ outlet, tabbar }) {
     window.addEventListener('hashchange', onHashChange);
     if (!currentRoute()) history.replaceState({ fromStart: false, depth: 0 }, '', toHash(START));
     else if (!history.state) history.replaceState({ fromStart: false, depth: 0 }, '');
+    // Reloaded while a sheet was open: drop its leftover history entry (same URL, so no hashchange).
+    else if (history.state.sheet) history.back();
     render();
   }
 
-  const api = { start, open, switchTab };
+  // Jump to a route without leaving a history entry (e.g. Today after onboarding).
+  function replace(name) {
+    history.replaceState({ fromStart: false, depth: 0 }, '', toHash(name));
+    render();
+  }
+
+  const api = { start, open, switchTab, replace };
   return api;
 }

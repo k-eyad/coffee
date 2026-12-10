@@ -2,6 +2,26 @@
 
 All notable changes to Coffee are listed here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-10
+
+Phase 1: core tasks.
+
+### Added
+
+- IndexedDB storage (`js/db.js`, schema v1 with every store from the spec, migrations framework), in-memory store (`js/store.js`), pure date helpers (`js/dates.js`: 04:00 day start, Saturday weeks, last Friday of the month, quarterly reviews).
+- Tasks: inbox, days, "this week" backlog, recurring tasks (lazy, idempotent occurrences keyed by `recurrenceId + occurrenceDate`), subtasks, notes, first step and when/where.
+- Today: day type and period chips, triage card for unfinished work from earlier days, capacity bar (80% comfort mark, calm over-capacity text), Top-3 priorities with a replace choice, recurring section, done section.
+- Week: Saturday–Friday navigation, backlog, inbox link, collapsible days with load against capacity. Inbox screen.
+- Bottom sheets that close with Android Back: quick capture («+»), full task editor, move sheet (deferral counting, «مؤجلة كثيراً» suggestions, skip for recurring, drop with a reason), choice sheets. Undo toasts for complete, move, drop, skip and delete.
+- Onboarding: suggested setup or empty start, period mode, courses with lecture days, active track, install, storage protection.
+- University (brought forward from Phase 4): course list and editor (name, ECTS, color, lecture days, this-semester switch); each course gets a weekly «استرجاع» recall task on its lecture days. Seeded with the six courses of year 2, semester 1.
+- Settings: daily priority limit, JSON backup export (share sheet or download), storage protection status; a Today reminder after 7 days without a backup.
+- Tests for dates, triage and deferrals, the Top-3 limit, capacity, recurrences, recall planning, the seed, migrations and backups.
+
+### Changed
+
+- The task field the spec calls `weekStart` is `weekKey`; recurring occurrences carry `occurrenceDate`; a recurring occurrence can be `skipped` (not a deferral).
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

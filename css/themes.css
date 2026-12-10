@@ -14,6 +14,9 @@
   --on-accent: #121110;
   --accent-soft: rgba(201, 162, 39, 0.14);
   --focus: #e3c04f;
+  --warn: #e0a458; /* calm amber for "over capacity" (no red alarms) */
+  --overlay: rgba(0, 0, 0, 0.55);
+  --toast-accent: #7a5c00; /* accent on the inverted (light) toast */
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
@@ -31,5 +34,8 @@
   --on-accent: #ffffff;
   --accent-soft: rgba(122, 92, 0, 0.1);
   --focus: #7a5c00;
+  --warn: #8a4b00;
+  --overlay: rgba(20, 18, 15, 0.45);
+  --toast-accent: #e3c04f;
   --shadow: 0 8px 24px rgba(30, 27, 22, 0.12);
 }

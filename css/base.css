@@ -12,6 +12,11 @@
   box-sizing: border-box;
 }
 
+/* The hidden attribute must win over component display rules. */
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -69,12 +74,12 @@ button {
   outline-offset: 2px;
 }
 
-/* Centered column on desktop; room at the bottom for the fixed tab bar. */
+/* Centered column on desktop; room at the bottom for the fixed tab bar and the «+» button. */
 .view {
   display: block;
   max-width: var(--content-max);
   margin-inline: auto;
-  padding-block: calc(16px + env(safe-area-inset-top)) calc(var(--tabbar-h) + 32px + env(safe-area-inset-bottom));
+  padding-block: calc(16px + env(safe-area-inset-top)) calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom));
   padding-inline: 16px;
 }
 
@@ -90,6 +95,39 @@ button {
 .noscript {
   padding: 24px 16px;
   text-align: center;
+}
+
+body.has-sheet {
+  overflow: hidden;
+}
+
+/* Onboarding is full screen: no tab bar, no capture button. */
+body[data-route="onboarding"] .tabbar,
+body[data-route="onboarding"] .fab {
+  display: none;
+}
+
+body[data-route="onboarding"] .view {
+  padding-block-end: calc(32px + env(safe-area-inset-bottom));
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0.6;
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.15);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

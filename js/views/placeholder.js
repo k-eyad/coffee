@@ -1,11 +1,9 @@
 import { pageHeader, emptyState } from '../ui/components.js';
 import { t } from '../i18n/index.js';
 
-// Phase 0 stand-in for the screens under «المزيد». Each gets its own view file in its phase.
+// Stand-in for the screens under «المزيد» that arrive in later phases.
 function content(name) {
   switch (name) {
-    case 'university':
-      return { title: t('more.university'), text: t('placeholder.university'), phase: 4 };
     case 'ideas':
       return { title: t('more.ideas'), text: t('placeholder.ideas'), phase: 2 };
     case 'review':

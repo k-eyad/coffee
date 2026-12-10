@@ -25,6 +25,13 @@ export function h(tag, attrs, ...children) {
   return el;
 }
 
+// Replaces an element's children. Unlike the native replaceChildren, it skips null/undefined/false
+// (so `condition && element` works), exactly like h().
+export function setChildren(el, ...children) {
+  el.replaceChildren();
+  appendChildren(el, children);
+}
+
 export function svg(tag, attrs, ...children) {
   const el = document.createElementNS(SVG_NS, tag);
   setAttributes(el, attrs);
