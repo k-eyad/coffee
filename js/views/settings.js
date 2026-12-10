@@ -12,16 +12,33 @@ import { safely } from '../ui/toast.js';
 import { daysAgo, formatBytes, formatDateFull, formatMinutes } from '../ui/format.js';
 import { APP_VERSION } from '../version.js';
 
-// Settings: appearance, planning, focus, time and areas, the strategy lock, data, the app.
-// The English routine and reminders arrive with their phases.
+// Settings: appearance, planning, focus, English, time and areas, the strategy lock, data, the app.
+// Reminders arrive with their phase.
 
-// Numeric settings changed with − / + : [key, step, min, max].
+// Numeric settings changed with − / + : [step, min, max, default]. "a.b" is a field inside an
+// object setting; the default covers settings saved before the field existed.
 const STEPPERS = {
-  top3Limit: [1, 1, 5],
-  sessionMin: [5, 5, 120],
-  longSessionMin: [5, 10, 180],
-  breakMin: [1, 1, 30],
+  top3Limit: [1, 1, 5, 3],
+  sessionMin: [5, 5, 120, 25],
+  longSessionMin: [5, 10, 180, 50],
+  breakMin: [1, 1, 30, 5],
+  'englishRoutine.vocabMin': [5, 5, 60, 10],
+  'englishRoutine.shadowingMin': [5, 5, 60, 15],
+  'englishRoutine.writingMin': [5, 5, 60, 5],
+  newCardsPerDay: [5, 0, 50, 10],
+  writeupTarget: [1, 1, 50, 10],
 };
+
+function readSetting(settings, key) {
+  const [name, field] = key.split('.');
+  const value = field ? settings[name]?.[field] : settings[name];
+  return Number.isFinite(value) ? value : STEPPERS[key][3];
+}
+
+function settingPatch(settings, key, value) {
+  const [name, field] = key.split('.');
+  return field ? { [name]: { ...settings[name], [field]: value } } : { [name]: value };
+}
 
 export function mount(root) {
   let storage = null;
@@ -35,8 +52,9 @@ export function mount(root) {
     onAction('settings-step', safely(async (el) => {
       const key = el.dataset.key;
       const [step, min, max] = STEPPERS[key];
-      const value = getState().settings[key] + step * Number(el.dataset.delta);
-      await updateSettings({ [key]: Math.min(max, Math.max(min, value)) });
+      const { settings } = getState();
+      const value = readSetting(settings, key) + step * Number(el.dataset.delta);
+      await updateSettings(settingPatch(settings, key, Math.min(max, Math.max(min, value))));
     })),
     onAction('settings-persist', safely(async () => {
       await requestPersist();
@@ -52,7 +70,7 @@ export function mount(root) {
   root.addEventListener('change', onChange);
 
   const stepper = (key, label, hint, display) => {
-    const value = getState().settings[key];
+    const value = readSetting(getState().settings, key);
     const [, min, max] = STEPPERS[key];
     return h('div', { class: 'setting-row' },
       h('div', null, h('p', null, label), hint && h('p', { class: 'field-hint' }, hint)),
@@ -105,6 +123,14 @@ export function mount(root) {
         h('label', { class: 'switch-row' },
           h('span', { class: 'switch-label' }, t('settings.haptics')),
           h('input', { class: 'switch', type: 'checkbox', name: 'hapticsEnabled', role: 'switch', checked: settings.hapticsEnabled }))),
+
+      h('h2', { class: 'section-title' }, t('settings.english')),
+      h('section', { class: 'card stack' },
+        stepper('englishRoutine.vocabMin', t('english.vocab'), null, minutes),
+        stepper('englishRoutine.shadowingMin', t('english.shadowing'), null, minutes),
+        stepper('englishRoutine.writingMin', t('english.writing'), null, minutes),
+        stepper('newCardsPerDay', t('settings.newCards'), t('settings.newCardsHint'), String),
+        stepper('writeupTarget', t('settings.writeupTarget'), null, String)),
 
       h('h2', { class: 'section-title' }, t('settings.time')),
       h('ul', { class: 'list' },

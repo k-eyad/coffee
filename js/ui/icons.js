@@ -46,6 +46,7 @@ const ICONS = {
   lock: { d: ['M7.5 11V8a4.5 4.5 0 0 1 9 0v3', 'M5.5 11h13v9.5h-13z'] },
   flag: { d: ['M5.5 21V4', 'M5.5 4h11l-2 4 2 4h-11'] },
   layers: { d: ['M12 3.5l9 5-9 5-9-5z', 'M3 13.5l9 5 9-5'] },
+  copy: { d: ['M9 9h10.5v11.5H9z', 'M15 9V4.5H4.5V15H9'] },
 };
 
 export function icon(name) {

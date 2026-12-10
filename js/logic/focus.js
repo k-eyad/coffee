@@ -38,6 +38,8 @@ export function newSession(fields, { id, now }) {
     status: 'running', // running | paused | done
     pausedAt: null,
     pausedMs: 0,
+    englishPart: null, // vocab | shadowing | writing: a part of the daily English routine
+    source: null, // what was shadowed (title or link)
     ...fields,
   };
 }
@@ -98,6 +100,13 @@ export function completeSession(session, { nowIso, actualMin, focusRating = null
 
 // More than 10 seconds away from the app counts as "did you leave for something else?".
 export const isInterruption = (hiddenMs) => hiddenMs > INTERRUPTION_AFTER_MS;
+
+// Shadowing happens in another app (a video or a podcast), so leaving is not an interruption.
+export const checksInterruptions = (session) => session.englishPart !== 'shadowing';
+
+// «ابدأ 5 دقائق» asks «تكمل؟» at the end; a routine part (the 5-minute writing) simply ends.
+export const canExtend = (session, sessionMin) => !session.englishPart
+  && session.plannedMin === QUICK_START_MIN && sessionMin > QUICK_START_MIN;
 
 // The logical day a session belongs to: its start, with the 04:00 day start.
 export const sessionDay = (session, dayStartHour) => dayKey(new Date(session.startedAt), dayStartHour);

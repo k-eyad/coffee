@@ -7,10 +7,11 @@ import { addDays } from '../dates.js';
 import * as focus from '../logic/focus.js';
 import { createSession, currentSession, discardSession, saveSession } from '../models/sessions.js';
 import { findTask, setTaskDone } from '../models/tasks.js';
+import { markSessionPart } from '../models/english.js';
 import { openSheet, closeSheet, isSheetOpen } from './sheet.js';
 import { showToast } from './toast.js';
 import { openCapture } from './capture.js';
-import { formatMinutes, isolate, ratingLabel, studyTypeLabel } from './format.js';
+import { englishPartLabel, formatMinutes, isolate, ratingLabel, studyTypeLabel } from './format.js';
 import { choiceChips, group, labeled, parseMinutes } from './fields.js';
 
 // The focus session: a full-screen timer (SPEC §6.3). Loaded on demand.
@@ -18,6 +19,9 @@ import { choiceChips, group, labeled, parseMinutes } from './fields.js';
 // - The screen stays awake while it runs; the end plays a soft tone and vibrates.
 // - Back (or ⌄) minimizes it to the bar at the top; the session keeps running.
 // - After more than 10 s away: «هل خرجت لشيء آخر؟». If it ended while away: «هل واصلت العمل؟».
+// - English routine parts (session.englishPart): vocabulary and writing start minimized, so the
+//   review cards or the editor stay usable under the bar; shadowing happens in another app, so
+//   leaving is not an interruption; a routine part ends without «تكمل؟» or the break screen.
 
 const RING_R = 108;
 const RING_LEN = 2 * Math.PI * RING_R;
@@ -44,6 +48,10 @@ function init() {
 // ---------- helpers ----------
 
 function targetOf(session) {
+  if (session.englishPart) {
+    const part = englishPartLabel(session.englishPart);
+    return session.source ? `${part}: ${isolate(session.source)}` : part;
+  }
   const { areas, courses } = getState();
   const task = session.taskId ? findTask(session.taskId) : null;
   const course = courses.find((item) => item.id === session.courseId);
@@ -69,6 +77,8 @@ const configOf = (session) => ({
   courseId: session.courseId,
   trackId: session.trackId,
   studyType: session.studyType,
+  englishPart: session.englishPart ?? null,
+  source: session.source ?? null,
 });
 
 async function persist(session) {
@@ -158,7 +168,7 @@ function timeUp() {
   signalEnd();
   allowSleep();
   const { session } = state;
-  const canExtend = session.plannedMin === focus.QUICK_START_MIN && getState().settings.sessionMin > focus.QUICK_START_MIN;
+  const canExtend = focus.canExtend(session, getState().settings.sessionMin);
   state.pending = canExtend ? 'extend' : 'finish';
   if (!canExtend) state.finish = { minutes: session.plannedMin, rating: null };
   if (state.overlay) render();
@@ -174,14 +184,26 @@ function onVisibility() {
   }
   const now = Date.now();
   const away = state.hiddenAt ? now - state.hiddenAt : 0;
-  if (state.session.status === 'running' && !state.pending) {
-    if (focus.isTimeUp(state.session, now)) state.pending = 'away';
-    else if (focus.isInterruption(away)) state.pending = 'interruption';
+  const { session } = state;
+  if (session.status === 'running' && !state.pending) {
+    if (focus.isTimeUp(session, now)) endedAway();
+    else if (focus.isInterruption(away) && focus.checksInterruptions(session)) state.pending = 'interruption';
   }
   if (state.pending !== 'away') state.hiddenAt = null;
   startTicker();
   keepAwake();
   render();
+}
+
+// The time ran out while the app was in the background (or closed). Shadowing was meant to happen
+// elsewhere, so it is saved as planned; otherwise ask whether the work went on.
+function endedAway() {
+  if (focus.checksInterruptions(state.session)) {
+    state.pending = 'away';
+    return;
+  }
+  state.pending = 'finish';
+  state.finish = { minutes: state.session.plannedMin, rating: null };
 }
 
 function updateClock(now) {
@@ -496,6 +518,12 @@ async function saveFinish() {
   });
   await saveSession(done);
   if (taskDone && done.taskId) await setTaskDone(done.taskId, true);
+  if (done.englishPart) {
+    const completed = await markSessionPart(done);
+    endSession();
+    showToast(completed ? t('english.routineDone') : t('focus.saved', { time: formatMinutes(done.actualMin) }));
+    return;
+  }
   state.last = configOf(done);
   state.session = null;
   state.finish = null;
@@ -508,7 +536,10 @@ async function saveFinish() {
 
 // ---------- starting ----------
 
-export async function startSession(config) {
+export const hasSession = () => Boolean(state.session);
+
+// minimized: run in the bar at the top (the English review and writing screens stay usable).
+export async function startSession(config, { minimized = false } = {}) {
   init();
   if (state.session) {
     openOverlay();
@@ -520,7 +551,8 @@ export async function startSession(config) {
   state.finish = null;
   state.hiddenAt = null;
   state.last = configOf(state.session);
-  openOverlay();
+  if (minimized) startTicker();
+  else openOverlay();
 }
 
 // «ابدأ 5 دقائق»: no questions, start small.
@@ -535,7 +567,8 @@ export function restoreFocus() {
   if (!session || state.session) return;
   state.session = session;
   state.hiddenAt = null; // unknown: the app was closed
-  state.pending = session.status === 'running' && focus.isTimeUp(session, Date.now()) ? 'away' : null;
+  state.pending = null;
+  if (session.status === 'running' && focus.isTimeUp(session, Date.now())) endedAway();
   state.last = configOf(session);
   openOverlay();
 }

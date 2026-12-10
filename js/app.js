@@ -5,9 +5,8 @@ import { applyTheme, watchSystemTheme } from './ui/theme.js';
 import { initInstall, promptInstall } from './ui/install.js';
 import { registerServiceWorker } from './ui/update-banner.js';
 import { initSheets } from './ui/sheet.js';
-import { initToasts } from './ui/toast.js';
+import { initToasts, showToast } from './ui/toast.js';
 import { initTaskActions } from './ui/task-actions.js';
-import { initCapture } from './ui/capture.js';
 import { initBackup } from './ui/backup.js';
 import { getState } from './store.js';
 import { loadState, refreshToday } from './models/load.js';
@@ -28,6 +27,19 @@ function showStorageError(outlet) {
   outlet.replaceChildren(h('section', { class: 'card empty' },
     h('p', { class: 'empty-title' }, t('error.storageTitle')),
     h('p', null, t('error.storageText'))));
+}
+
+// Quick capture: «+», the «أضف» buttons of days, weeks and the active track. The sheet's code loads
+// on the first tap (it stays cached), which keeps startup small.
+function initCapture() {
+  const open = (...args) => import('./ui/capture.js').then((m) => m.openCapture(...args)).catch((error) => {
+    console.error(error);
+    showToast(t('common.loadError'));
+  });
+  onAction('capture', () => open({ inbox: true }));
+  onAction('capture-day', (el) => open({ date: el.dataset.day }));
+  onAction('capture-week', (el) => open({ weekKey: el.dataset.week }));
+  onAction('capture-track', (el) => open({ inbox: true }, { trackId: el.dataset.track, areaId: el.dataset.area || null }));
 }
 
 // New day (after 04:00, or the app was left open overnight): re-render and add recurring tasks.
@@ -66,14 +78,22 @@ async function start() {
   }
 
   const onboarded = () => Boolean(getState().meta?.onboardedAt);
-  createRouter({
+  const router = createRouter({
     outlet,
     tabbar: document.querySelector('.tabbar'),
     guard: (route) => {
       if (!onboarded()) return route.name === 'onboarding' ? null : 'onboarding';
       return route.name === 'onboarding' ? 'today' : null;
     },
-  }).start();
+  });
+  // The English routine lines (Today and the English screens); their code loads on first use.
+  const english = (run) => import('./ui/english.js').then(run).catch((error) => {
+    console.error(error);
+    showToast(t('toast.saveFailed'));
+  });
+  onAction('english-toggle', (el) => english((m) => m.togglePart(el.dataset.part)));
+  onAction('english-start', (el) => english((m) => m.startPart(el.dataset.part, router)));
+  router.start();
 
   if (onboarded()) {
     ensureOccurrences([getState().today]).catch(console.error);

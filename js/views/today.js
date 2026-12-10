@@ -8,11 +8,14 @@ import { availableMinutes, capacityOf, dayTypeOf } from '../logic/capacity.js';
 import { isOftenDeferred } from '../logic/triage.js';
 import { needsBackupReminder } from '../logic/backup.js';
 import { activeTrack, nextTrackTask } from '../logic/tracks.js';
+import { doneCount, englishDayFor } from '../logic/routine.js';
+import { DEFAULT_NEW_PER_DAY, dueSummary } from '../logic/queue.js';
 import { PERIOD_MODES } from '../models/seed.js';
 import { areaByKey } from '../models/areas.js';
 import { dayLogFor, setDayType } from '../models/reviews.js';
 import { updateSettings } from '../models/settings.js';
 import { taskRow } from '../ui/task-row.js';
+import { routineRows } from '../ui/english-row.js';
 import { capacityBar } from '../ui/capacity.js';
 import { addButton, taskSection } from '../ui/components.js';
 import { openChoiceSheet } from '../ui/choice-sheet.js';
@@ -21,7 +24,8 @@ import { safely } from '../ui/toast.js';
 import { daysAgo, formatDayLong, formatDayShort, formatMinutes, periodLabel } from '../ui/format.js';
 
 // «اليوم»: earlier unfinished work first (triage), then the capacity bar, the day's priorities,
-// its tasks and recurring tasks. Morning planning and the evening shutdown arrive in Phase 5.
+// its tasks and recurring tasks, today's English and the active track. Morning planning and the
+// evening shutdown arrive in Phase 5.
 
 function header(state, dayLog) {
   const type = dayTypeOf(state.today, state.settings, dayLog);
@@ -49,6 +53,18 @@ function trackSection(state, rowOptions) {
       ? h('ul', { class: 'task-list' }, taskRow(next, { ...rowOptions, showDate: next.date !== state.today }))
       : h('p', { class: 'section-empty' }, t('today.trackEmpty')),
     !next && addButton(t('today.trackAdd'), { 'data-action': 'capture-track', 'data-track': track.id, 'data-area': areaByKey('tech')?.id ?? '' }));
+}
+
+// «الإنجليزية اليوم»: the three routine parts with their timers, and the words due for review.
+function englishSection({ englishDays, vocab, settings, today }) {
+  const day = englishDayFor(englishDays, today);
+  const due = dueSummary(vocab ?? [], today, settings.newCardsPerDay ?? DEFAULT_NEW_PER_DAY).total;
+  return h('section', { class: 'task-section' },
+    h('div', { class: 'section-head' },
+      h('h2', null, t('today.english')),
+      h('span', { class: 'section-count' }, t('english.progress', { n: doneCount(day) })),
+      h('a', { class: 'section-link', href: '#/english', 'data-action': 'tab', 'data-tab': 'english' }, t('today.englishOpen'))),
+    routineRows(day, settings, { vocab: due > 0 && t('english.due', { n: due }) }));
 }
 
 function backupNotice({ meta, settings, tasks, today }) {
@@ -162,6 +178,7 @@ export function mount(root) {
         title: t('today.recurring'),
         rows: recurring.map((task) => taskRow(task, rowOptions)),
       }),
+      englishSection(state),
       trackSection(state, rowOptions),
       done.length > 0 && h('section', { class: 'task-section done-section' },
         h('button', { class: 'link-btn', type: 'button', 'data-action': 'today-toggle-done', 'aria-expanded': String(showDone) },

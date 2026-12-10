@@ -1,4 +1,4 @@
-import { h, onAction } from './dom.js';
+import { h } from './dom.js';
 import { icon } from './icons.js';
 import { t } from '../i18n/index.js';
 import { getState } from '../store.js';
@@ -13,10 +13,23 @@ import { formatDateFull, formatMinutes, placeLabel } from './format.js';
 import { choiceChips } from './fields.js';
 
 // Quick capture: the floating «+» (inbox by default), «أضف» buttons of days and weeks, and
-// «فكرة طارئة» inside a focus session. Two taps plus typing. A new idea goes to the parking lot.
+// «فكرة طارئة» inside a focus session. Two taps plus typing. A new idea goes to the parking lot; an
+// English word goes to the vocabulary (the default kind on the English screens).
 // extra: fields for a new task (e.g. { trackId, areaId } from the active track card).
 
 const QUICK_ESTIMATES = [5, 15, 25, 50];
+const ENGLISH_ROUTES = ['english', 'vocab', 'flashcards', 'writing'];
+
+// The word is saved by models/english.js, loaded only when a word is captured.
+async function captureWord(term, meaningAr) {
+  const [{ addVocab, deleteVocab }, { findDuplicate }] = await Promise.all([import('../models/english.js'), import('../logic/english.js')]);
+  if (findDuplicate(getState().vocab, term)) {
+    showToast(t('vocab.exists'));
+    return;
+  }
+  const card = await addVocab({ term, meaningAr });
+  showToast(t('vocab.added'), { undo: () => deleteVocab(card) });
+}
 
 export function openCapture(preset = { inbox: true }, extra = {}) {
   const { today, settings } = getState();
@@ -39,14 +52,22 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
       ...QUICK_ESTIMATES.map((minutes) => ({ value: String(minutes), label: formatMinutes(minutes) })),
     ], '', { label: t('capture.estimate') }));
   const ideaHint = h('p', { class: 'field-hint', hidden: true }, t('capture.ideaHint', { date: formatDateFull(settings.strategyLockUntil ?? today) }));
+  const meaning = h('input', {
+    class: 'input', type: 'text', name: 'meaning', dir: 'auto', autocomplete: 'off', maxlength: '200',
+    enterkeyhint: 'done', placeholder: t('capture.meaningPlaceholder'), 'aria-label': t('capture.meaningPlaceholder'),
+  });
+  const wordFields = h('div', { class: 'capture-word', hidden: true }, meaning);
+  const startKind = ENGLISH_ROUTES.includes(document.body.dataset.route) && !extra.trackId ? 'word' : 'task';
   const form = h('form', { class: 'capture', id: formId, novalidate: true },
     input,
     choiceChips('kind', [
       { value: 'task', label: t('capture.kindTask') },
       { value: 'idea', label: t('capture.kindIdea') },
-    ], 'task', { label: t('capture.kind') }),
+      { value: 'word', label: t('capture.kindWord') },
+    ], startKind, { label: t('capture.kind') }),
     taskFields,
-    ideaHint);
+    ideaHint,
+    wordFields);
   const details = h('button', { class: 'btn', type: 'button', 'data-capture': 'details' }, t('capture.details'));
   const footer = h('div', { class: 'sheet-actions' },
     details,
@@ -59,13 +80,31 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
     estimateMin: Number(value('estimate')) || null,
   });
 
+  // An English word is typed left to right, without automatic capitals.
+  const applyKind = () => {
+    const kind = value('kind');
+    taskFields.hidden = kind !== 'task';
+    details.hidden = kind === 'idea';
+    ideaHint.hidden = kind !== 'idea';
+    wordFields.hidden = kind !== 'word';
+    input.dir = kind === 'word' ? 'ltr' : 'auto';
+    if (kind === 'word') input.lang = 'en';
+    else input.removeAttribute('lang');
+    input.autocapitalize = kind === 'word' ? 'none' : 'sentences';
+    input.placeholder = kind === 'word' ? t('capture.wordPlaceholder') : t('capture.placeholder');
+    input.enterKeyHint = kind === 'word' ? 'next' : 'done';
+  };
+  applyKind();
   form.addEventListener('change', (event) => {
     if (event.target.name !== 'kind') return;
-    const isIdea = value('kind') === 'idea';
-    taskFields.hidden = isIdea;
-    details.hidden = isIdea;
-    ideaHint.hidden = !isIdea;
+    applyKind();
     input.focus();
+  });
+  // Enter in the word moves to its meaning (the meaning is optional).
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || value('kind') !== 'word' || !input.value.trim() || meaning.value.trim()) return;
+    event.preventDefault();
+    meaning.focus();
   });
 
   form.addEventListener('submit', async (event) => {
@@ -77,7 +116,9 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
     }
     try {
       await closeSheet();
-      if (value('kind') === 'idea') {
+      if (value('kind') === 'word') {
+        await captureWord(title, meaning.value.trim());
+      } else if (value('kind') === 'idea') {
         const idea = await addIdea({ title });
         showToast(t('toast.parked', { date: formatDateFull(idea.reviewAfter) }), { undo: () => deleteIdea(idea) });
       } else {
@@ -92,6 +133,13 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
   });
   footer.addEventListener('click', async (event) => {
     if (!event.target.closest('[data-capture="details"]')) return;
+    if (value('kind') === 'word') {
+      const draft = { term: input.value.trim(), meaningAr: meaning.value.trim() };
+      await closeSheet();
+      const { openVocabEditor } = await import('./english.js');
+      openVocabEditor({ draft });
+      return;
+    }
     const draft = { ...read(), ...extra };
     await closeSheet();
     const { openTaskEditor } = await import('./task-editor.js');
@@ -101,9 +149,4 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
   return openSheet({ title: t('capture.title'), body: form, footer, focus: input });
 }
 
-export function initCapture() {
-  onAction('capture', () => openCapture({ inbox: true }));
-  onAction('capture-day', (el) => openCapture({ date: el.dataset.day }));
-  onAction('capture-week', (el) => openCapture({ weekKey: el.dataset.week }));
-  onAction('capture-track', (el) => openCapture({ inbox: true }, { trackId: el.dataset.track, areaId: el.dataset.area || null }));
-}
+// The «+» and «أضف» actions are registered in app.js; this module loads on the first tap.

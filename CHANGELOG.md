@@ -2,6 +2,30 @@
 
 All notable changes to Coffee are listed here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-10
+
+Phase 3: English.
+
+### Added
+
+- English screen («الإنجليزية»): today's routine (vocabulary 10, shadowing 15, writing 5 minutes; editable in Settings), each part with its own timer. Minutes are saved as focus sessions (English area, study type English, `englishPart`), and saving a part's session ticks it for that day. Today gets «الإنجليزية اليوم»: three checkboxes, ▶ for each part and the number of words due.
+- Vocabulary: add a word (term, Arabic meaning, example, source, tags) from the English screen or as «كلمة إنجليزية» in quick capture (the default kind on the English screens). «أضف وأكمل» keeps the source and tags for the next word of the same lecture; a duplicate shows a hint.
+- Spaced repetition, SM-2-lite (`js/logic/srs.js`): من جديد / صعب / جيد / سهل with the next interval on each button, a per-card ease, lapses, intervals capped at a year. Today's queue (`js/logic/queue.js`): due cards first, then new cards up to «كلمات جديدة في اليوم» (default 10, 0 = reviews only).
+- Review screen: term and example, «أظهر المعنى», a card due again today goes to the end of the session, «تراجع» undoes the last answer, keys Space and 1–4, edit from the card. The vocabulary timer runs in the bar at the top.
+- «كلماتي»: search (term, meaning, example, source, tags), tag filter, suspended words, edit, delete with undo, pages of 60.
+- Anki export: UTF-8 CSV (front, back, example, tags) with Anki's import headers, shared (Android share sheet) or downloaded.
+- Writing: 64 built-in prompts (about half on studying computer science), «موضوع آخر», an English editor that saves as you type, word count, self-check list, «انسخ للتصحيح مع Claude» (the exact instruction from the spec, plus the topic), share, earlier writings.
+- Shadowing: a start sheet (what you listen to, minutes); leaving the app during shadowing is not an interruption, and a session that ends meanwhile is saved as planned. A log (day, minutes, source link, note) and logging without the timer.
+- Technical writeups per year against a target (default 10), level milestones with countdowns, placement-test results, and English stats: full-routine days in the last 7 and 30 days, minutes this week against the budget, words well learned.
+- Settings: routine minutes, new words per day, writeup target.
+- Tests for the SRS (scheduling rules, the queue and its daily limit, a six-week simulation), the routine, writing, prompts, the Anki CSV and the routine rules of focus sessions.
+
+### Changed
+
+- Quick capture loads on the first tap, which keeps startup JavaScript at 133 KB. The share-or-download helper (`js/ui/files.js`) is shared by the backup and the Anki export.
+- English text (`dir="ltr"`) lines up with the Arabic layout like other user text.
+- Schema unchanged (v1, the English stores already existed). New optional fields (sessions `englishPart` and `source`, settings `writeupTarget`) are read with defaults, so existing data needs no migration.
+
 ## [0.3.0] - 2026-12-10
 
 Phase 2: focus and time.

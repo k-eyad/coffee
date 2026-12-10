@@ -44,6 +44,23 @@ export function daysAgo(days) {
   return t('ago.many', { n: days });
 }
 
+// Countdowns: «اليوم», «غداً», «بعد يومين», «بعد 3 أيام», «بعد 11 يوماً», «بعد 300 يوم». The noun
+// follows the last two digits of the number (3–10 plural, 11–99 singular accusative, 00–02 singular).
+export function daysLeft(days) {
+  if (days <= 0) return t('day.today');
+  if (days === 1) return t('day.tomorrow');
+  if (days === 2) return t('left.two');
+  const last = days % 100;
+  if (last >= 3 && last <= 10) return t('left.few', { n: days });
+  if (last >= 11) return t('left.many', { n: days });
+  return t('left.hundred', { n: days });
+}
+
+export function englishPartLabel(part) {
+  const labels = { vocab: t('english.vocab'), shadowing: t('english.shadowing'), writing: t('english.writing') };
+  return labels[part] ?? part;
+}
+
 export function formatBytes(bytes) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

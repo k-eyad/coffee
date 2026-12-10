@@ -1,6 +1,6 @@
 /* Coffee service worker: caches the app shell so the app opens offline.
    It never reads or writes user data (that lives in IndexedDB and belongs to the page). */
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const CACHE = `coffee-v${VERSION}`;
 
 // Every file the app loads. tests/shell.test.js fails if this list and the real files drift apart.
@@ -21,18 +21,25 @@ const SHELL = [
   './js/ids.js',
   './js/i18n/index.js',
   './js/i18n/ar.js',
+  './js/logic/anki.js',
   './js/logic/backup.js',
   './js/logic/budget.js',
   './js/logic/capacity.js',
   './js/logic/courses.js',
+  './js/logic/english.js',
   './js/logic/focus.js',
   './js/logic/priority.js',
+  './js/logic/prompts.js',
+  './js/logic/queue.js',
   './js/logic/recurrence.js',
+  './js/logic/routine.js',
+  './js/logic/srs.js',
   './js/logic/strategy.js',
   './js/logic/tasks.js',
   './js/logic/tracks.js',
   './js/logic/triage.js',
   './js/models/areas.js',
+  './js/models/english.js',
   './js/models/ideas.js',
   './js/models/load.js',
   './js/models/onboarding.js',
@@ -52,7 +59,10 @@ const SHELL = [
   './js/ui/components.js',
   './js/ui/course-editor.js',
   './js/ui/dom.js',
+  './js/ui/english.js',
+  './js/ui/english-row.js',
   './js/ui/fields.js',
+  './js/ui/files.js',
   './js/ui/focus.js',
   './js/ui/format.js',
   './js/ui/icons.js',
@@ -72,6 +82,9 @@ const SHELL = [
   './js/views/week.js',
   './js/views/inbox.js',
   './js/views/english.js',
+  './js/views/flashcards.js',
+  './js/views/vocab.js',
+  './js/views/writing.js',
   './js/views/notes.js',
   './js/views/more.js',
   './js/views/settings.js',

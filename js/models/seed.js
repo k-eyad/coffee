@@ -78,6 +78,7 @@ export function defaultSettings(today, now = new Date().toISOString()) {
     weekdayTypes: { ...WEEKDAY_TYPES },
     englishRoutine: { vocabMin: 10, shadowingMin: 15, writingMin: 5 },
     newCardsPerDay: 10,
+    writeupTarget: 10, // English technical writeups per year
     gpaWarningThreshold: 78,
     sleepTarget: '23:30',
     reminderTimes: { morning: '07:30', english: '18:00', shutdown: '22:30', review: '10:00' },
