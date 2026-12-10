@@ -1,0 +1,35 @@
+/* Color tokens. Dark is the default; js/boot.js sets data-theme="light" before first paint
+   when the user picks it. Text, muted text and accent meet WCAG AA on every surface. */
+
+:root {
+  color-scheme: dark;
+  --bg: #121110;
+  --surface: #1b1a18;
+  --surface-2: #252320;
+  --border: #36322d;
+  --border-strong: #7a7266;
+  --text: #ede6da;
+  --text-muted: #a69f94;
+  --accent: #c9a227;
+  --on-accent: #121110;
+  --accent-soft: rgba(201, 162, 39, 0.14);
+  --focus: #e3c04f;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf7f0;
+  --surface: #ffffff;
+  --surface-2: #f2ede3;
+  --border: #ddd5c7;
+  --border-strong: #8a8174;
+  --text: #1e1b16;
+  --text-muted: #5e574c;
+  /* #c9a227 is only ~2.4:1 on white, so the light theme uses a deeper gold (~6:1). */
+  --accent: #7a5c00;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(122, 92, 0, 0.1);
+  --focus: #7a5c00;
+  --shadow: 0 8px 24px rgba(30, 27, 22, 0.12);
+}

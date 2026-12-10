@@ -1,0 +1,81 @@
+/* Coffee service worker: caches the app shell so the app opens offline.
+   It never reads or writes user data (that lives in IndexedDB and belongs to the page). */
+const VERSION = '0.1.0';
+const CACHE = `coffee-v${VERSION}`;
+
+// Every file the app loads. tests/shell.test.js fails if this list and the real files drift apart.
+const SHELL = [
+  './index.html',
+  './manifest.webmanifest',
+  './css/themes.css',
+  './css/base.css',
+  './css/components.css',
+  './js/boot.js',
+  './js/app.js',
+  './js/router.js',
+  './js/version.js',
+  './js/i18n/index.js',
+  './js/i18n/ar.js',
+  './js/ui/dom.js',
+  './js/ui/icons.js',
+  './js/ui/components.js',
+  './js/ui/theme.js',
+  './js/ui/install.js',
+  './js/ui/update-banner.js',
+  './js/views/today.js',
+  './js/views/week.js',
+  './js/views/english.js',
+  './js/views/notes.js',
+  './js/views/more.js',
+  './js/views/settings.js',
+  './js/views/placeholder.js',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+];
+
+const INDEX_URL = new URL('./index.html', self.location).href;
+const SCOPE_PATH = new URL('./', self.location).pathname;
+
+const fromCache = (request, options) => caches.open(CACHE).then((cache) => cache.match(request, options));
+
+self.addEventListener('install', (event) => {
+  // cache: 'reload' skips the HTTP cache (GitHub Pages sends max-age=600), so a new version
+  // never stores stale copies of its own files.
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' })))),
+  );
+  // No skipWaiting() here: the page shows «يتوفر تحديث» and the user decides when to switch.
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((key) => key.startsWith('coffee-v') && key !== CACHE).map((key) => caches.delete(key)),
+      ))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Sent by the page when the user taps the update banner.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Single page with hash routing: opening the app root always gets the cached shell.
+  if (request.mode === 'navigate' && (url.pathname === SCOPE_PATH || url.pathname === `${SCOPE_PATH}index.html`)) {
+    event.respondWith(fromCache(INDEX_URL).then((cached) => cached || fetch(request)));
+    return;
+  }
+
+  // Shell assets: cache first, network as a fallback.
+  event.respondWith(fromCache(request, { ignoreSearch: true }).then((cached) => cached || fetch(request)));
+});

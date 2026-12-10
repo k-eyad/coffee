@@ -1,0 +1,9 @@
+# Personal build spec: kept on this machine only (the repository is public).
+SPEC.md
+
+# Local tooling
+.claude/settings.local.json
+.claude/launch.json
+node_modules/
+*.log
+.DS_Store
