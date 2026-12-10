@@ -17,12 +17,14 @@ export const ROUTES = {
   more: { tab: 'more', load: () => import('./views/more.js') },
   settings: { tab: 'more', load: () => import('./views/settings.js') },
   university: { tab: 'more', load: () => import('./views/university.js') },
+  ideas: { tab: 'more', load: () => import('./views/ideas.js') },
+  tracks: { tab: 'more', load: () => import('./views/tracks.js') },
+  areas: { tab: 'more', load: () => import('./views/areas.js') },
+  daytypes: { tab: 'more', load: () => import('./views/daytypes.js') },
   onboarding: { tab: null, load: () => import('./views/onboarding.js') },
   // Placeholders for the screens under «المزيد» that arrive in later phases.
-  ideas: { tab: 'more', load: () => import('./views/placeholder.js') },
   review: { tab: 'more', load: () => import('./views/placeholder.js') },
   stats: { tab: 'more', load: () => import('./views/placeholder.js') },
-  tracks: { tab: 'more', load: () => import('./views/placeholder.js') },
 };
 
 export function toHash(name, param = null) {

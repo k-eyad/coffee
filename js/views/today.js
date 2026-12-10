@@ -7,7 +7,9 @@ import { byCreated, overdueTasks, tasksOnDay } from '../logic/tasks.js';
 import { availableMinutes, capacityOf, dayTypeOf } from '../logic/capacity.js';
 import { isOftenDeferred } from '../logic/triage.js';
 import { needsBackupReminder } from '../logic/backup.js';
+import { activeTrack, nextTrackTask } from '../logic/tracks.js';
 import { PERIOD_MODES } from '../models/seed.js';
+import { areaByKey } from '../models/areas.js';
 import { dayLogFor, setDayType } from '../models/reviews.js';
 import { updateSettings } from '../models/settings.js';
 import { taskRow } from '../ui/task-row.js';
@@ -30,7 +32,23 @@ function header(state, dayLog) {
       h('button', { class: 'chip chip-button', type: 'button', 'data-action': 'today-day-type' },
         type ? `${type.name} · ${formatMinutes(type.minutes)}` : t('today.noDayType'), icon('chevronDown')),
       h('button', { class: 'chip chip-button', type: 'button', 'data-action': 'today-period' },
-        periodLabel(state.settings.periodMode), icon('chevronDown'))));
+        periodLabel(state.settings.periodMode), icon('chevronDown')),
+      h('button', { class: 'chip chip-accent', type: 'button', 'data-action': 'focus-setup' }, icon('timer'), t('today.focus'))));
+}
+
+// «المسار النشط»: the active self-study track and its next step.
+function trackSection(state, rowOptions) {
+  const track = activeTrack(state.tracks);
+  if (!track) return null;
+  const next = nextTrackTask(state.tasks, track.id);
+  return h('section', { class: 'task-section' },
+    h('div', { class: 'section-head' },
+      h('h2', null, t('today.track')),
+      h('a', { class: 'section-link', href: '#/tracks', 'data-action': 'open', 'data-route': 'tracks', dir: 'auto' }, track.name)),
+    next
+      ? h('ul', { class: 'task-list' }, taskRow(next, { ...rowOptions, showDate: next.date !== state.today }))
+      : h('p', { class: 'section-empty' }, t('today.trackEmpty')),
+    !next && addButton(t('today.trackAdd'), { 'data-action': 'capture-track', 'data-track': track.id, 'data-area': areaByKey('tech')?.id ?? '' }));
 }
 
 function backupNotice({ meta, settings, tasks, today }) {
@@ -118,7 +136,7 @@ export function mount(root) {
     const overdue = overdueTasks(tasks, today, settings.weekStart)
       .sort((a, b) => (a.date ?? a.weekKey).localeCompare(b.date ?? b.weekKey));
     const capacity = capacityOf(dayTasks, availableMinutes(today, settings, dayLog));
-    const rowOptions = { areas, courses, star: true };
+    const rowOptions = { areas, courses, tracks: state.tracks };
     const recurring = open.filter((task) => task.recurrenceId);
 
     setChildren(root,
@@ -144,6 +162,7 @@ export function mount(root) {
         title: t('today.recurring'),
         rows: recurring.map((task) => taskRow(task, rowOptions)),
       }),
+      trackSection(state, rowOptions),
       done.length > 0 && h('section', { class: 'task-section done-section' },
         h('button', { class: 'link-btn', type: 'button', 'data-action': 'today-toggle-done', 'aria-expanded': String(showDone) },
           showDone ? t('today.doneHide') : t('today.doneShow', { n: done.length })),

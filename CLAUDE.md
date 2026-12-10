@@ -25,10 +25,11 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 - `js/app.js`: init order: theme → strings → delegated actions → sheets/toasts/install/task actions/capture/backup → `loadState()` → router (guard: onboarding until `meta.onboardedAt`) → today's recurring occurrences → day-change watcher → service worker.
 - `js/router.js`: hash routes, lazy views. Pure decisions (`planTabSwitch`, `planOpen`, `planUp`) tested in `tests/router.test.js`. History model: leaving Today pushes one entry, other tabs replace it, sub-pages push with `state.depth`. `body[data-route]` lets CSS hide the tab bar and «+» on onboarding.
 - `js/db.js` (IndexedDB wrapper), `js/migrations.js` (`SCHEMA` = all stores and indexes, v1; `DATA_MIGRATIONS` per-record transforms for later versions, also used on imported backups), `js/store.js`, `js/dates.js` (day keys `YYYY-MM-DD`, 04:00 day start, Saturday weeks, last Friday / quarterly reviews), `js/ids.js`.
-- `js/logic/`: `tasks` (record builder, selectors: day, inbox, week backlog, overdue), `triage` (move/defer/done/drop/skip; deferral rules; target encode/decode), `priority` (Top-3), `capacity` (day type → minutes, 80% comfort, levels), `recurrence` (lazy idempotent occurrences, stale occurrences after a rule change), `courses` (recall recurrence plan, ECTS total, palette), `backup` (payload, file name, 7-day reminder).
-- `js/models/`: `load` (read state stores, purge 90-day tombstones, `refreshToday`), `repo` (save helpers, `touch`, `softDelete`), `tasks`, `recurrences` (`ensureOccurrences`, `saveRecurrence` keeps open occurrences in line), `university` (courses + their recall recurrence), `reviews` (day logs: day-type override), `settings` (settings/meta), `onboarding` (first setup in one transaction), `seed` (suggested setup; courses of year 2 semester 1).
-- `js/ui/`: `dom` (`h`, `svg`, `setChildren`, delegated `onAction`), `sheet` (one bottom sheet at a time; pushes a history entry so Android Back closes it), `toast` (`showToast(msg, { undo })`, `safely`), `task-row`, `task-actions` (global row handlers: toggle, star with Top-3 replace, move, edit, triage), `task-editor`, `move-sheet`, `capture`, `course-editor`, `choice-sheet`, `fields`, `format` (Arabic dates, durations, places, periods), `capacity`, `backup`, `storage`, `install`, `update-banner`, `theme`, `icons`, `components`.
-- `js/views/`: `today`, `week`, `inbox`, `university`, `onboarding`, `settings`, `more`, plus Phase 0 placeholders (`english`, `notes`, `placeholder` for ideas/review/stats/tracks).
+- `js/logic/`: `tasks` (record builder, selectors: day, inbox, week backlog, overdue), `triage` (move/defer/done/drop/skip; deferral rules; target encode/decode), `priority` (Top-3), `capacity` (day type → minutes, 80% comfort, levels), `recurrence` (lazy idempotent occurrences, stale occurrences after a rule change), `courses` (recall recurrence plan, ECTS total, palette), `backup` (payload, file name, 7-day reminder), `focus` (session timer from timestamps: elapsed/remaining with pauses, extend, cap, 10-second interruption rule, manual times, clock format), `budget` (week minutes per area, planned minutes, budget status per period mode, active/passive mix, hours parsing), `tracks` (one active, activation changes, next task), `strategy` (lock, override reasons ≥ 10 chars, idea review dates and grouping).
+- `js/models/`: `load` (read state stores, purge 90-day tombstones, `refreshToday`), `repo` (save helpers, `touch`, `softDelete`), `tasks`, `recurrences` (`ensureOccurrences`, `saveRecurrence` keeps open occurrences in line), `university` (courses + their recall recurrence), `reviews` (day logs: day-type override), `settings` (settings/meta), `onboarding` (first setup in one transaction), `seed` (suggested setup; courses of year 2 semester 1), `sessions`, `ideas` (promote → inbox task), `tracks`, `areas`.
+- `js/ui/`: `dom` (`h`, `svg`, `setChildren`, delegated `onAction`), `sheet` (one bottom sheet at a time; pushes a history entry so Android Back closes it), `toast` (`showToast(msg, { undo })`, `safely`), `task-row` (check, title/meta, ▶ focus, ⋯ menu), `task-actions` (global handlers; lazy-loads the editors, menu and focus screen), `task-menu` (⋯), `task-editor`, `move-sheet`, `capture` (task or parked idea), `focus` (full-screen session, setup and manual sheets; on demand), `lock-sheet` (strategy lock: park or override with a reason), `course-editor`, `choice-sheet`, `fields`, `format` (Arabic dates, durations, places, periods, study types, `isolate()` for user text inside sentences), `capacity`, `backup`, `storage`, `install`, `update-banner`, `theme`, `icons`, `components`.
+- `js/views/`: `today`, `week` (with «وقت الأسبوع» budget section), `inbox`, `university`, `ideas`, `tracks`, `areas`, `daytypes`, `onboarding`, `settings`, `more`, plus placeholders (`english`, `notes`, `placeholder` for review/stats).
+- Focus session flow (`js/ui/focus.js`): the record is saved on start/pause/resume/finish (`status` running|paused|done); the overlay pushes a history entry (Back minimizes to `#focusbar`); wake lock while running and visible; `visibilitychange` decides «هل خرجت لشيء آخر؟» (> 10 s) or «انتهت وأنت خارج التطبيق»; `app.js` restores an open session at startup.
 - `sw.js`: precaches `SHELL` into `coffee-v<VERSION>` with `cache: 'reload'`, cache-first, root navigations → cached `index.html`, deletes old `coffee-v*` caches on activate, waits for the page's `SKIP_WAITING`. Never touches IndexedDB.
 
 ## Data model notes (differences from SPEC §5)
@@ -38,6 +39,8 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 - Areas: `key` for system roles (`university`, `english`, `tech`, `projects`, `paid`, `offplan`).
 - Day logs: `dayType` override for one day.
 - Meta: `persistRequestedAt` (persistent storage asked once after the first captured task).
+- Sessions: `status`, `pausedAt`, `pausedMs` (timer state), `trackId`; `manual: true` for logged sessions. Only `done` sessions with minutes count (`isCounted`).
+- Ideas: `reviewAfter` defaults to the lock date; `overrideReason` when promoted early. Tracks and areas created during the lock carry `overrideReason`.
 
 ## Don't break
 
@@ -47,7 +50,8 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 - CSP: no inline scripts, styles or handlers; dynamic styles through `element.style`; user text through `h()`/`textContent`, never `innerHTML`. Use `setChildren` (not the native `replaceChildren`) when children can be `false`/`null`.
 - Relative URLs only (`./`); the site lives under `/coffee/`.
 - No frameworks, runtime dependencies, CDNs, external fonts, analytics or runtime network requests.
-- RTL: logical CSS properties; `dir="auto"` on user text; Western digits. Mixed names read best Arabic-first (`الأجزاء 7–10 من Network+`).
+- RTL: logical CSS properties; `dir="auto"` on user text; Western digits. Mixed names read best Arabic-first (`الأجزاء 7–10 من Network+`). Put user text inside a translated sentence through `isolate()`; `[dir="auto"]` text lines up right in the RTL layout (CSS).
+- Size (test): startup JavaScript (static imports of `app.js` + the Today view + `boot.js`) < 150 KB; all JavaScript < 500 KB. Screens and heavy sheets load with `import()`; `ui/focus.js` must never be a static import of startup code.
 - Translations: literal keys `t('key')` only (the test checks them against `ar.js`).
 - Calm UI: no red alarms, confetti or badges; respect `prefers-reduced-motion`; touch targets ≥ 44px; WCAG AA contrast (light accent `#7a5c00`; `--warn` amber for over-capacity).
 
@@ -64,4 +68,5 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 
 - Phase 0 (v0.1.0): shell, PWA, tests, docs.
 - Phase 1 (v0.2.0): data layer, tasks, Today, Week, Inbox, sheets, onboarding, courses, backup export.
-- Next: Phase 2 (focus timer, areas and budgets, tracks, strategy lock, parking lot).
+- Phase 2 (v0.3.0): focus sessions (timer, manual, study types), week budgets, tracks, strategy lock, parking lot, areas/day-type/session settings; task rows use ▶ and ⋯.
+- Next: Phase 3 (English: routine, vocabulary SRS, Anki export, writing, milestones).

@@ -16,7 +16,7 @@ export function mount(root) {
       taskSection({
         title: t('inbox.list'),
         count: tasks.length ? String(tasks.length) : null,
-        rows: tasks.map((task) => taskRow(task, { areas: state.areas, courses: state.courses })),
+        rows: tasks.map((task) => taskRow(task, { areas: state.areas, courses: state.courses, tracks: state.tracks })),
         empty: t('inbox.empty'),
         footer: addButton(t('inbox.add'), { 'data-action': 'capture' }),
       }),

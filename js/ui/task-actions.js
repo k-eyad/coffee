@@ -6,10 +6,21 @@ import { canAddPriority, prioritiesOn } from '../logic/priority.js';
 import { findTask, moveTask, restoreTask, setTaskDone, skipTask, updateTask, updateTasks } from '../models/tasks.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { safely, showToast } from './toast.js';
-import { openMoveSheet } from './move-sheet.js';
-import { openTaskEditor } from './task-editor.js';
 
 // Task row actions, registered once for every screen (rows only carry data-action + data-id).
+// The editors, the move sheet, the menu and the focus screen load on demand, which keeps startup small.
+
+const failSafe = (promise) => promise.catch((error) => {
+  console.error(error);
+  showToast(t('common.loadError'));
+});
+
+export const openEditor = (options) => failSafe(import('./task-editor.js').then((m) => m.openTaskEditor(options)));
+export const openMove = (id) => failSafe(import('./move-sheet.js').then((m) => m.openMoveSheet(id)));
+export const openFocusSetup = (options) => failSafe(import('./focus.js').then((m) => m.openFocusSetup(options)));
+export const quickStart = (id) => failSafe(import('./focus.js').then((m) => m.quickStart(id)));
+const openManualSession = (options) => failSafe(import('./focus.js').then((m) => m.openManualSession(options)));
+const openFocusOverlay = () => failSafe(import('./focus.js').then((m) => m.openOverlay()));
 
 function haptic() {
   if (getState().settings?.hapticsEnabled && navigator.vibrate) navigator.vibrate(12);
@@ -29,7 +40,9 @@ async function toggleDone(id) {
 // A priority asks for a first step and a when/where; that prompt opens right after the star.
 function promptPlan(id) {
   const task = findTask(id);
-  if (task && (!task.firstStep || !task.whenWhere)) openTaskEditor({ id, focus: task.firstStep ? 'whenWhere' : 'firstStep', priorityPrompt: true });
+  if (task && (!task.firstStep || !task.whenWhere)) {
+    openEditor({ id, focus: task.firstStep ? 'whenWhere' : 'firstStep', priorityPrompt: true });
+  }
 }
 
 function openReplacePriority(task, current) {
@@ -50,7 +63,7 @@ function openReplacePriority(task, current) {
   });
 }
 
-async function togglePriority(id) {
+export async function togglePriority(id) {
   const task = findTask(id);
   if (!task?.date) return;
   if (task.isPriority) {
@@ -84,7 +97,18 @@ async function quickTriage(id, target) {
 export function initTaskActions() {
   onAction('task-toggle', safely((el) => toggleDone(el.dataset.id)));
   onAction('task-star', safely((el) => togglePriority(el.dataset.id)));
-  onAction('task-move', (el) => openMoveSheet(el.dataset.id));
-  onAction('task-edit', (el) => openTaskEditor({ id: el.dataset.id }));
+  onAction('task-move', (el) => openMove(el.dataset.id));
+  onAction('task-edit', (el) => openEditor({ id: el.dataset.id }));
   onAction('task-triage', safely((el) => quickTriage(el.dataset.id, el.dataset.target)));
+  onAction('task-focus', (el) => openFocusSetup({ taskId: el.dataset.id }));
+  onAction('task-more', (el) => failSafe(import('./task-menu.js').then((m) => m.openTaskMenu(el.dataset.id, {
+    quick: quickStart,
+    focus: (id) => openFocusSetup({ taskId: id }),
+    priority: togglePriority,
+    move: openMove,
+    edit: (id) => openEditor({ id }),
+  }))));
+  onAction('focus-setup', () => openFocusSetup());
+  onAction('focus-manual', () => openManualSession());
+  onAction('focus-open', () => openFocusOverlay());
 }

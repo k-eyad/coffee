@@ -2,18 +2,26 @@ import { h, onAction, setChildren } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { t } from '../i18n/index.js';
 import { getState, subscribe } from '../store.js';
-import { dayKey, diffDays } from '../dates.js';
+import { dayKey, diffDays, isDayKey } from '../dates.js';
 import { updateSettings } from '../models/settings.js';
 import { pageHeader } from '../ui/components.js';
 import { mountInstallSlot } from '../ui/install.js';
 import { THEMES, getThemePref, setThemePref } from '../ui/theme.js';
 import { requestPersist, storageStatus } from '../ui/storage.js';
 import { safely } from '../ui/toast.js';
-import { daysAgo, formatBytes } from '../ui/format.js';
+import { daysAgo, formatBytes, formatDateFull, formatMinutes } from '../ui/format.js';
 import { APP_VERSION } from '../version.js';
 
-// Phase 1: theme, the daily priority limit, backup export, storage protection, install, version.
-// Areas, budgets, day types and the rest arrive with their phases.
+// Settings: appearance, planning, focus, time and areas, the strategy lock, data, the app.
+// The English routine and reminders arrive with their phases.
+
+// Numeric settings changed with − / + : [key, step, min, max].
+const STEPPERS = {
+  top3Limit: [1, 1, 5],
+  sessionMin: [5, 5, 120],
+  longSessionMin: [5, 10, 180],
+  breakMin: [1, 1, 30],
+};
 
 export function mount(root) {
   let storage = null;
@@ -24,19 +32,39 @@ export function mount(root) {
     render();
   };
   const offs = [
-    onAction('settings-limit', safely(async (el) => {
-      const limit = Math.min(5, Math.max(1, getState().settings.top3Limit + Number(el.dataset.delta)));
-      await updateSettings({ top3Limit: limit });
+    onAction('settings-step', safely(async (el) => {
+      const key = el.dataset.key;
+      const [step, min, max] = STEPPERS[key];
+      const value = getState().settings[key] + step * Number(el.dataset.delta);
+      await updateSettings({ [key]: Math.min(max, Math.max(min, value)) });
     })),
     onAction('settings-persist', safely(async () => {
       await requestPersist();
       await refreshStorage();
     })),
   ];
-  const onChange = (event) => {
-    if (event.target.name === 'theme') setThemePref(event.target.value);
-  };
+  const onChange = safely(async (event) => {
+    const { name, value, checked } = event.target;
+    if (name === 'theme') setThemePref(value);
+    else if (name === 'hapticsEnabled') await updateSettings({ hapticsEnabled: checked });
+    else if (name === 'strategyLockUntil' && isDayKey(value)) await updateSettings({ strategyLockUntil: value });
+  });
   root.addEventListener('change', onChange);
+
+  const stepper = (key, label, hint, display) => {
+    const value = getState().settings[key];
+    const [, min, max] = STEPPERS[key];
+    return h('div', { class: 'setting-row' },
+      h('div', null, h('p', null, label), hint && h('p', { class: 'field-hint' }, hint)),
+      h('div', { class: 'stepper' },
+        h('button', { class: 'icon-btn', type: 'button', 'data-action': 'settings-step', 'data-key': key, 'data-delta': '-1', 'aria-label': t('settings.less', { name: label }), disabled: value <= min }, icon('minus')),
+        h('output', { class: 'stepper-value stepper-wide' }, display(value)),
+        h('button', { class: 'icon-btn', type: 'button', 'data-action': 'settings-step', 'data-key': key, 'data-delta': '1', 'aria-label': t('settings.more', { name: label }), disabled: value >= max }, icon('plus'))));
+  };
+
+  const link = (route, iconName, label) => h('li', null,
+    h('a', { class: 'list-row', href: `#/${route}`, 'data-action': 'open', 'data-route': route },
+      icon(iconName), h('span', { class: 'list-row-label' }, label), icon('chevron')));
 
   function storageLines() {
     if (!storage) return [];
@@ -54,6 +82,7 @@ export function mount(root) {
     const theme = getThemePref();
     const labels = { dark: t('settings.theme.dark'), light: t('settings.theme.light'), system: t('settings.theme.system') };
     const lastBackupDay = settings.lastBackupAt ? dayKey(new Date(settings.lastBackupAt), settings.dayStartHour) : null;
+    const minutes = (value) => formatMinutes(value);
     setChildren(root,
       pageHeader({ title: t('settings.title'), back: true }),
 
@@ -65,12 +94,30 @@ export function mount(root) {
             h('span', null, labels[value]))))),
 
       h('h2', { class: 'section-title' }, t('settings.planning')),
-      h('section', { class: 'card setting-row' },
-        h('div', null, h('p', null, t('settings.top3')), h('p', { class: 'field-hint' }, t('settings.top3Hint'))),
-        h('div', { class: 'stepper' },
-          h('button', { class: 'icon-btn', type: 'button', 'data-action': 'settings-limit', 'data-delta': '-1', 'aria-label': t('course.decrease'), disabled: settings.top3Limit <= 1 }, icon('minus')),
-          h('output', { class: 'stepper-value' }, String(settings.top3Limit)),
-          h('button', { class: 'icon-btn', type: 'button', 'data-action': 'settings-limit', 'data-delta': '1', 'aria-label': t('course.increase'), disabled: settings.top3Limit >= 5 }, icon('plus')))),
+      h('section', { class: 'card stack' },
+        stepper('top3Limit', t('settings.top3'), t('settings.top3Hint'), String)),
+
+      h('h2', { class: 'section-title' }, t('settings.focus')),
+      h('section', { class: 'card stack' },
+        stepper('sessionMin', t('settings.sessionMin'), null, minutes),
+        stepper('longSessionMin', t('settings.longSessionMin'), null, minutes),
+        stepper('breakMin', t('settings.breakMin'), null, minutes),
+        h('label', { class: 'switch-row' },
+          h('span', { class: 'switch-label' }, t('settings.haptics')),
+          h('input', { class: 'switch', type: 'checkbox', name: 'hapticsEnabled', role: 'switch', checked: settings.hapticsEnabled }))),
+
+      h('h2', { class: 'section-title' }, t('settings.time')),
+      h('ul', { class: 'list' },
+        link('areas', 'layers', t('settings.areasLink')),
+        link('daytypes', 'calendar', t('settings.dayTypesLink'))),
+
+      h('h2', { class: 'section-title' }, t('settings.strategy')),
+      h('section', { class: 'card stack' },
+        h('p', { class: 'with-icon' }, icon('lock'), t('settings.lockUntil', { date: formatDateFull(settings.strategyLockUntil) })),
+        h('label', { class: 'field' },
+          h('span', { class: 'field-label' }, t('settings.lockChange')),
+          h('input', { class: 'input', type: 'date', name: 'strategyLockUntil', value: settings.strategyLockUntil })),
+        h('p', { class: 'field-hint' }, t('settings.lockHint'))),
 
       h('h2', { class: 'section-title' }, t('settings.data')),
       h('section', { class: 'card stack' },

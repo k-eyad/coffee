@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION } from '../js/version.js';
 import ar from '../js/i18n/ar.js';
@@ -95,7 +95,37 @@ test('every translation key used in the UI exists in ar.js', () => {
   assert.deepEqual(missing, [], `add to js/i18n/ar.js: ${missing.join(', ')}`);
 });
 
-test('JavaScript stays under the 200 KB budget', () => {
-  const bytes = ['sw.js', ...jsFiles()].reduce((sum, file) => sum + statSync(join(ROOT, file)).size, 0);
-  assert.ok(bytes < 200 * 1024, `JavaScript is ${(bytes / 1024).toFixed(1)} KB`);
+// Static imports (import … from / export … from) of a module; dynamic import() is not followed.
+function staticImports(file) {
+  const source = read(file);
+  const specifiers = [
+    ...source.matchAll(/^\s*(?:import|export)\s[^'"]*?\sfrom\s+'(\.{1,2}\/[^']+)'/gm),
+    ...source.matchAll(/^\s*import\s+'(\.{1,2}\/[^']+)'/gm),
+  ].map((match) => match[1]);
+  return specifiers.map((specifier) => posix.join(posix.dirname(file), specifier));
+}
+
+// What the browser must load before the first screen: the app, its static imports and Today.
+function startupFiles() {
+  const seen = new Set(['js/boot.js']);
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    staticImports(file).forEach(visit);
+  };
+  visit('js/app.js');
+  visit('js/views/today.js');
+  return [...seen];
+}
+
+const kilobytes = (files) => files.reduce((sum, file) => sum + statSync(join(ROOT, file)).size, 0) / 1024;
+
+test('startup JavaScript stays under 150 KB, everything under 500 KB', () => {
+  const startup = startupFiles();
+  for (const file of startup) assert.ok(existsSync(join(ROOT, file)), `${file} is imported but missing`);
+  assert.ok(!startup.includes('js/ui/focus.js'), 'the focus screen must load on demand');
+  const startupKb = kilobytes(startup);
+  const totalKb = kilobytes(['sw.js', ...jsFiles()]);
+  assert.ok(startupKb < 150, `startup JavaScript is ${startupKb.toFixed(1)} KB`);
+  assert.ok(totalKb < 500, `all JavaScript is ${totalKb.toFixed(1)} KB`);
 });

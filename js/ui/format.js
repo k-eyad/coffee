@@ -73,6 +73,32 @@ export function relativeDay(key, today) {
   return formatDayShort(key);
 }
 
+// User text inside a translated sentence: Unicode isolates (FSI … PDI) keep an English name such as
+// "CS50P — Python" from mixing its direction with the Arabic around it.
+export const isolate = (text) => `⁨${text}⁩`;
+
+// «26 شباط 2027»
+export function formatDateFull(key) {
+  return `${dayOfMonth(key)} ${monthName(key)} ${key.slice(0, 4)}`;
+}
+
+export function studyTypeLabel(type) {
+  const labels = {
+    active: t('study.active'),
+    passive: t('study.passive'),
+    build: t('study.build'),
+    meta: t('study.meta'),
+    english: t('study.english'),
+    other: t('study.other'),
+  };
+  return labels[type] ?? type;
+}
+
+export function ratingLabel(value) {
+  const labels = { 1: t('focus.rating1'), 2: t('focus.rating2'), 3: t('focus.rating3') };
+  return labels[value] ?? String(value);
+}
+
 export function periodLabel(mode) {
   const labels = {
     semester: t('period.semester'),

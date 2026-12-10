@@ -3,8 +3,10 @@ import { getState, setState } from '../store.js';
 import { dayKey } from '../dates.js';
 import { defaultSettings } from './seed.js';
 
-// Stores the app keeps in memory. The others (sessions, notes, vocab, …) load with their phases.
-const STATE_STORES = ['meta', 'settings', 'areas', 'courses', 'tracks', 'milestones', 'tasks', 'recurrences', 'dayLogs'];
+// Stores the app keeps in memory. The others (notes, vocab, …) load with their phases.
+const STATE_STORES = [
+  'meta', 'settings', 'areas', 'courses', 'tracks', 'milestones', 'tasks', 'recurrences', 'dayLogs', 'sessions', 'ideas',
+];
 const TOMBSTONE_DAYS = 90;
 
 export async function loadState() {
@@ -39,6 +41,8 @@ export async function loadState() {
     tasks: data.tasks,
     recurrences: data.recurrences,
     dayLogs: data.dayLogs,
+    sessions: data.sessions,
+    ideas: data.ideas,
   });
 }
 

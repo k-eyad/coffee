@@ -2,6 +2,26 @@
 
 All notable changes to Coffee are listed here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-10
+
+Phase 2: focus and time.
+
+### Added
+
+- Focus session (full screen, loaded on demand): timer from timestamps (survives a locked screen and an app restart), screen wake lock, end tone and vibration, «هل خرجت لشيء آخر؟» after more than 10 seconds away (counts interruptions), «انتهت وأنت خارج التطبيق» with capped time, pause, stop early (save or discard), «فكرة طارئة» capture inside the session, focus rating and note, «أنجزت المهمة», a break suggestion and «جلسة أخرى». «ابدأ 5 دقائق» asks «تكمل؟» to continue to the full length. A bar at the top shows a minimized session.
+- Manual sessions («سجّل جلسة يدوياً») for study done without the timer.
+- Study types (active, passive, build, meta, English, other) on every session.
+- Week: time per area against the current period's budget (targets, ceilings, off-plan highlighted neutrally), planned-time mark, active share of university study.
+- Tracks screen: one active track (switching explains the rule and pauses the current one), next step, pause, done, edit; «المسار النشط» card on Today; tasks can belong to a track.
+- Strategy lock: new tracks, new areas and promoting parked ideas are locked until the lock date; the sheet offers the parking lot or an override with a typed reason, stored on the record.
+- Parking lot («الأفكار المؤجلة»): capture (also from «+»), grouped by review date, promote to an inbox task, discard with a reason, history.
+- Areas and budgets screen (hours per period mode, ceilings, archive); day capacities and weekday mapping screen; settings for session lengths, vibration and the lock date.
+
+### Changed
+
+- Task rows: ▶ starts a focus session; ⋯ opens every action (start 5 minutes, priority, move, edit, delete). The star and move buttons moved into ⋯ so rows fit a phone.
+- Editors, the move sheet, the task menu and the focus screen load on demand. The size test now measures startup JavaScript (under 150 KB) and the total (under 500 KB).
+
 ## [0.2.0] - 2026-12-10
 
 Phase 1: core tasks.

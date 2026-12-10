@@ -4,21 +4,25 @@ import { t } from '../i18n/index.js';
 import { formatDayShort, formatMinutes } from './format.js';
 import { isOftenDeferred } from '../logic/triage.js';
 
-// One task line: checkbox, title, area/course color, estimate, deferral badge, star and move.
-// Its buttons use data-action; the handlers live in ui/task-actions.js.
-// options: { areas, courses, star, move, details (first step + when/where), showDate }
-export function taskRow(task, { areas = [], courses = [], star = false, move = true, details = false, showDate = false } = {}) {
+// One task line: checkbox, title, meta (area/course color, estimate, priority star, deferral badge),
+// ▶ start a focus session, ⋯ all actions (start 5 minutes, priority, move, edit, delete).
+// The buttons carry data-action; their handlers live in ui/task-actions.js.
+// options: { areas, courses, tracks, details (first step + when/where), showDate, actions }
+export function taskRow(task, { areas = [], courses = [], tracks = [], details = false, showDate = false, actions = true } = {}) {
   const done = task.status === 'done';
   const area = areas.find((item) => item.id === task.areaId);
   const course = courses.find((item) => item.id === task.courseId);
+  const track = tracks.find((item) => item.id === task.trackId);
   const meta = [];
   const color = course?.color ?? area?.color;
+  if (task.isPriority) meta.push(h('span', { class: 'meta-icon meta-star', title: t('task.priority') }, icon('starFilled')));
   if (color) {
     const dot = h('span', { class: 'task-dot', 'aria-hidden': 'true' });
     dot.style.backgroundColor = color;
     meta.push(dot);
   }
   if (course || area) meta.push(h('span', null, (course ?? area).name));
+  if (track) meta.push(h('span', { class: 'with-icon meta-track' }, icon('flag'), h('span', { dir: 'auto' }, track.name)));
   if (showDate && task.date) meta.push(h('span', null, formatDayShort(task.date)));
   if (task.estimateMin) meta.push(h('span', null, formatMinutes(task.estimateMin)));
   if (task.subtasks?.length) {
@@ -42,12 +46,12 @@ export function taskRow(task, { areas = [], courses = [], star = false, move = t
       meta.length > 0 && h('span', { class: 'task-meta' }, meta),
       details && task.firstStep && h('span', { class: 'task-detail', dir: 'auto' }, t('task.firstStepLine', { text: task.firstStep })),
       details && task.whenWhere && h('span', { class: 'task-detail', dir: 'auto' }, t('task.whenWhereLine', { text: task.whenWhere }))),
-    star && task.date && h('button', {
-      class: `icon-btn star${task.isPriority ? ' is-on' : ''}`, type: 'button', 'aria-pressed': String(task.isPriority),
-      'aria-label': t('task.priorityToggle', { title: task.title }), 'data-action': 'task-star', 'data-id': task.id,
-    }, icon(task.isPriority ? 'starFilled' : 'star')),
-    move && !done && h('button', {
-      class: 'icon-btn', type: 'button', 'aria-label': t('task.move', { title: task.title }),
-      'data-action': 'task-move', 'data-id': task.id,
-    }, icon('move')));
+    actions && !done && h('button', {
+      class: 'icon-btn play', type: 'button', 'aria-label': t('task.start', { title: task.title }),
+      'data-action': 'task-focus', 'data-id': task.id,
+    }, icon('play')),
+    actions && h('button', {
+      class: 'icon-btn', type: 'button', 'aria-label': t('task.more', { title: task.title }),
+      'data-action': 'task-more', 'data-id': task.id,
+    }, icon('more')));
 }

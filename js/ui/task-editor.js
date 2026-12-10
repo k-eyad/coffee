@@ -42,6 +42,7 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     title: draft.title ?? '',
     areaId: draft.areaId ?? null,
     courseId: draft.courseId ?? null,
+    trackId: draft.trackId ?? null,
     estimateMin: draft.estimateMin ?? null,
     isPriority: false,
     firstStep: '',
@@ -88,6 +89,13 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     ...courses.map((course) => ({ value: course.id, label: course.name, color: course.color })),
   ], base.courseId ?? '', { label: t('editor.course') }));
   courseField.hidden = !universityId || base.areaId !== universityId || !courses.length;
+
+  // Track (self-study): open tracks, plus the task's own track even if it is done.
+  const tracks = state.tracks.filter((track) => !track.deletedAt && (track.status !== 'done' || track.id === base.trackId));
+  const trackField = tracks.length > 0 && group(t('editor.track'), choiceChips('track', [
+    { value: '', label: t('editor.noTrack') },
+    ...tracks.map((track) => ({ value: track.id, label: track.name })),
+  ], base.trackId ?? '', { label: t('editor.track') }));
 
   // Estimate
   const estimateInput = h('input', {
@@ -182,6 +190,7 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     placementField,
     areaField,
     courseField,
+    trackField,
     group(t('editor.estimate'), h('div', { class: 'estimate' }, estimateChips, estimateInput)),
     priorityRow,
     replaceBox,
@@ -290,6 +299,7 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
       title,
       areaId,
       courseId: areaId && areaId === universityId ? value('course') || null : null,
+      trackId: trackField ? value('track') || null : base.trackId ?? null,
       estimateMin: parseMinutes(estimateInput.value),
       firstStep: firstStepInput.value.trim(),
       whenWhere: whenWhereInput.value.trim(),

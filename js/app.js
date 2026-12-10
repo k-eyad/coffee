@@ -75,7 +75,13 @@ async function start() {
     },
   }).start();
 
-  if (onboarded()) ensureOccurrences([getState().today]).catch(console.error);
+  if (onboarded()) {
+    ensureOccurrences([getState().today]).catch(console.error);
+    // A focus session that was running when the app closed comes back (its time kept counting).
+    // Checked here directly so the focus code only loads when it is needed.
+    const open = getState().sessions.some((session) => !session.deletedAt && ['running', 'paused'].includes(session.status));
+    if (open) import('./ui/focus.js').then((m) => m.restoreFocus()).catch(console.error);
+  }
   watchDayChange();
   registerServiceWorker(document.getElementById('banners'));
 }
