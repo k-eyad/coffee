@@ -114,12 +114,15 @@ export const sessionDay = (session, dayStartHour) => dayKey(new Date(session.sta
 export const isCounted = (session) => !session.deletedAt && session.status === 'done' && (session.actualMin ?? 0) > 0;
 
 // Start and end of a manually logged session: ending now for today, around noon for an earlier day.
+// Today's session starts no earlier than the day start, so a long session logged in the early morning
+// still counts for today.
 export function manualTimes(day, minutes, now, dayStartHour) {
   const duration = minutes * MINUTE;
-  if (day === dayKey(now, dayStartHour)) {
-    return { startedAt: new Date(now.getTime() - duration).toISOString(), endedAt: now.toISOString() };
-  }
   const [y, m, d] = day.split('-').map(Number);
+  if (day === dayKey(now, dayStartHour)) {
+    const start = Math.max(now.getTime() - duration, new Date(y, m - 1, d, dayStartHour, 0, 0).getTime());
+    return { startedAt: new Date(start).toISOString(), endedAt: new Date(start + duration).toISOString() };
+  }
   const start = new Date(y, m - 1, d, 12, 0, 0);
   return { startedAt: start.toISOString(), endedAt: new Date(start.getTime() + duration).toISOString() };
 }

@@ -58,7 +58,7 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 - Relative URLs only (`./`); the site lives under `/coffee/`.
 - No frameworks, runtime dependencies, CDNs, external fonts, analytics or runtime network requests.
 - RTL: logical CSS properties; `dir="auto"` on user text; Western digits. Mixed names read best Arabic-first (`الأجزاء 7–10 من Network+`). Put user text inside a translated sentence through `isolate()`; `[dir="auto"]` text lines up right in the RTL layout (CSS).
-- Size (test): startup JavaScript (static imports of `app.js` + the Today view + `boot.js`) < 150 KB (133 KB at v0.4.0); all JavaScript < 500 KB. Screens and heavy sheets load with `import()`; `ui/focus.js`, `ui/capture.js` and `ui/english.js` must never be static imports of startup code. `ar.js` is startup code: keep strings short and reuse keys.
+- Size (test): startup JavaScript (static imports of `app.js` + the Today view + `boot.js`) < 150 KB (134 KB at v0.4.1); all JavaScript < 500 KB. Screens and heavy sheets load with `import()`; `ui/focus.js`, `ui/capture.js` and `ui/english.js` must never be static imports of startup code. `ar.js` is startup code: keep strings short and reuse keys.
 - Stores loaded on demand (`writing`, `englishTests`): call `ensureStores` and wait for it before saving into them. The view outlet is shared, so never render after unmount (rely on `subscribe`, not on a promise's `then`).
 - English text: inputs and text that are English by design use `dir="ltr" lang="en"` (they still line up right in lists, CSS); mixed user text keeps `dir="auto"`.
 - The SRS rules live in `logic/srs.js` with tests (`tests/srs.test.js`); change them only with the tests.
@@ -87,4 +87,5 @@ Data flow: views read `getState()` and re-render on `subscribe`; user actions ca
 - Phase 1 (v0.2.0): data layer, tasks, Today, Week, Inbox, sheets, onboarding, courses, backup export.
 - Phase 2 (v0.3.0): focus sessions (timer, manual, study types), week budgets, tracks, strategy lock, parking lot, areas/day-type/session settings; task rows use ▶ and ⋯.
 - Phase 3 (v0.4.0): English routine with timers, «الإنجليزية اليوم» on Today, vocabulary with SM-2-lite reviews and Anki CSV, writing with prompts and copy for correction, shadowing log, writeups, milestones, placement tests, English stats and settings; quick capture «كلمة إنجليزية».
+- v0.4.1: durations in hours and minutes (`ui/duration.js`): task estimates up to 24 h, timed sessions up to 4 h, manual sessions up to 10 h.
 - Next: Phase 4 (notes with safe Markdown; exams, grades, error log, ECTS share hint).

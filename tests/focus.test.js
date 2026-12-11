@@ -75,6 +75,14 @@ test('manual sessions end now today, or start at noon on an earlier day', () => 
   assert.equal(Date.parse(earlier.endedAt) - Date.parse(earlier.startedAt), 45 * MIN);
 });
 
+test('a long session logged early in the morning stays on today', () => {
+  const now = new Date(2026, 11, 10, 6, 0);
+  const times = manualTimes('2026-12-10', 180, now, 4);
+  assert.equal(times.startedAt, new Date(2026, 11, 10, 4, 0).toISOString());
+  assert.equal(Date.parse(times.endedAt) - Date.parse(times.startedAt), 180 * MIN);
+  assert.equal(sessionDay({ startedAt: times.startedAt }, 4), '2026-12-10');
+});
+
 test('clock format', () => {
   assert.equal(formatClock(25 * MIN), '25:00');
   assert.equal(formatClock(61 * 1000 + 500), '01:02'); // rounds up to the next second

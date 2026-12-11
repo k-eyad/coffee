@@ -71,7 +71,7 @@ const recentSources = () => recentValues(shadowingLog(getState().sessions).map((
 function minutesField(name, initial, choices) {
   const input = h('input', {
     class: 'input input-short', type: 'number', name, min: '1', max: '240', inputmode: 'numeric',
-    value: String(initial), 'aria-label': t('focus.minutes'),
+    value: String(initial), 'aria-label': t('duration.minutesLabel'),
   });
   const chips = h('div', { class: 'chip-row' }, choices.map((minutes) => h('button', {
     class: 'chip', type: 'button', 'data-minutes': String(minutes), 'aria-pressed': String(minutes === initial),

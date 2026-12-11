@@ -1,6 +1,6 @@
 /* Coffee service worker: caches the app shell so the app opens offline.
    It never reads or writes user data (that lives in IndexedDB and belongs to the page). */
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const CACHE = `coffee-v${VERSION}`;
 
 // Every file the app loads. tests/shell.test.js fails if this list and the real files drift apart.
@@ -59,6 +59,7 @@ const SHELL = [
   './js/ui/components.js',
   './js/ui/course-editor.js',
   './js/ui/dom.js',
+  './js/ui/duration.js',
   './js/ui/english.js',
   './js/ui/english-row.js',
   './js/ui/fields.js',

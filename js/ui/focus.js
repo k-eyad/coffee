@@ -12,7 +12,8 @@ import { openSheet, closeSheet, isSheetOpen } from './sheet.js';
 import { showToast } from './toast.js';
 import { openCapture } from './capture.js';
 import { englishPartLabel, formatMinutes, isolate, ratingLabel, studyTypeLabel } from './format.js';
-import { choiceChips, group, labeled, parseMinutes } from './fields.js';
+import { choiceChips, group, labeled } from './fields.js';
+import { durationField } from './duration.js';
 
 // The focus session: a full-screen timer (SPEC §6.3). Loaded on demand.
 // - Time comes from timestamps (logic/focus.js); the record is saved on start, pause, resume, finish.
@@ -25,6 +26,8 @@ import { choiceChips, group, labeled, parseMinutes } from './fields.js';
 
 const RING_R = 108;
 const RING_LEN = 2 * Math.PI * RING_R;
+const TIMER_MAX_MIN = 4 * 60; // one timed session
+const LOGGED_MAX_MIN = 10 * 60; // one session logged by hand
 
 const state = {
   session: null, // the running or paused record
@@ -586,15 +589,16 @@ export function openFocusSetup({ taskId = null } = {}) {
   const formId = `focus-setup-${Date.now()}`;
   let typeTouched = false;
 
-  const minutesInput = h('input', {
-    class: 'input input-short', type: 'number', name: 'minutes', min: '1', max: '240', inputmode: 'numeric',
-    value: String(settings.sessionMin), 'aria-label': t('focus.minutes'),
-  });
-  const lengths = [...new Set([focus.QUICK_START_MIN, settings.sessionMin, settings.longSessionMin])];
-  const lengthChips = h('div', { class: 'chip-row' }, lengths.map((minutes) => h('button', {
-    class: 'chip', type: 'button', 'data-minutes': String(minutes), 'aria-pressed': String(minutes === settings.sessionMin),
-  }, formatMinutes(minutes))));
+  // Lengths: the usual sessions, longer blocks, and the task's own estimate when it fits.
+  const lengths = [...new Set([settings.sessionMin, settings.longSessionMin, 90, 120, task?.estimateMin])]
+    .filter(Boolean).sort((a, b) => a - b);
   const startLabel = h('span', null, t('focus.start', { time: formatMinutes(settings.sessionMin) }));
+  const length = durationField({
+    name: 'length', value: settings.sessionMin, presets: lengths, max: TIMER_MAX_MIN, label: t('focus.length'),
+    onChange: (minutes) => {
+      startLabel.textContent = t('focus.start', { time: formatMinutes(minutes ?? settings.sessionMin) });
+    },
+  });
   const form = h('form', { class: 'editor', id: formId, novalidate: true },
     task
       ? h('p', { class: 'sheet-intro task-title', dir: 'auto' }, task.title)
@@ -603,7 +607,7 @@ export function openFocusSetup({ taskId = null } = {}) {
         ...areas.map((area) => ({ value: area.id, label: area.name, color: area.color })),
       ], '', { label: t('focus.area') })),
     h('button', { class: 'btn btn-block quick-start', type: 'button', 'data-setup': 'quick' }, icon('play'), t('focus.quick')),
-    group(t('focus.length'), h('div', { class: 'estimate' }, lengthChips, minutesInput)),
+    group(t('focus.length'), length.element),
     group(t('focus.type'),
       choiceChips('studyType', focus.STUDY_TYPES.map((type) => ({ value: type, label: studyTypeLabel(type) })), base.studyType, { label: t('focus.type') }),
       h('p', { class: 'field-hint' }, t('focus.typeHint'))),
@@ -617,11 +621,6 @@ export function openFocusSetup({ taskId = null } = {}) {
     areaId: task ? base.areaId : value('area') || null,
     studyType: value('studyType') || base.studyType,
   });
-  const syncLength = () => {
-    const minutes = parseMinutes(minutesInput.value, 240) ?? settings.sessionMin;
-    for (const chip of lengthChips.children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.minutes) === minutes));
-    startLabel.textContent = t('focus.start', { time: formatMinutes(minutes) });
-  };
 
   form.addEventListener('change', (event) => {
     if (event.target.name === 'studyType') typeTouched = true;
@@ -631,14 +630,7 @@ export function openFocusSetup({ taskId = null } = {}) {
       if (input) input.checked = true;
     }
   });
-  minutesInput.addEventListener('input', syncLength);
   form.addEventListener('click', async (event) => {
-    const chip = event.target.closest('[data-minutes]');
-    if (chip) {
-      minutesInput.value = chip.dataset.minutes;
-      syncLength();
-      return;
-    }
     const button = event.target.closest('[data-setup]');
     if (!button) return;
     const config = read();
@@ -649,7 +641,7 @@ export function openFocusSetup({ taskId = null } = {}) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const config = read();
-    const minutes = parseMinutes(minutesInput.value, 240) ?? settings.sessionMin;
+    const minutes = length.read() ?? settings.sessionMin;
     await closeSheet();
     await startSession({ ...config, plannedMin: minutes });
   });
@@ -664,13 +656,10 @@ export function openManualSession({ taskId = null, areaId = null } = {}) {
   const base = configForTask(taskId);
   const areas = getState().areas.filter((area) => !area.deletedAt && !area.archived).sort((a, b) => a.order - b.order);
   const formId = `manual-session-${Date.now()}`;
-  const minutesInput = h('input', {
-    class: 'input input-short', type: 'number', name: 'minutes', min: '1', max: '600', inputmode: 'numeric',
-    value: String(settings.sessionMin), 'aria-label': t('focus.minutes'),
+  const duration = durationField({
+    name: 'duration', value: settings.sessionMin, presets: [30, 60, 90, 120, 180, 240], max: LOGGED_MAX_MIN,
+    label: t('focus.duration'),
   });
-  const chips = h('div', { class: 'chip-row' }, [15, 25, 50, 90].map((minutes) => h('button', {
-    class: 'chip', type: 'button', 'data-minutes': String(minutes), 'aria-pressed': String(minutes === settings.sessionMin),
-  }, formatMinutes(minutes))));
   const form = h('form', { class: 'editor', id: formId, novalidate: true },
     task
       ? h('p', { class: 'sheet-intro task-title', dir: 'auto' }, task.title)
@@ -679,7 +668,7 @@ export function openManualSession({ taskId = null, areaId = null } = {}) {
         ...areas.map((area) => ({ value: area.id, label: area.name, color: area.color })),
       ], areaId ?? '', { label: t('focus.area') })),
     group(t('focus.type'), choiceChips('studyType', focus.STUDY_TYPES.map((type) => ({ value: type, label: studyTypeLabel(type) })), base.studyType, { label: t('focus.type') })),
-    group(t('focus.duration'), h('div', { class: 'estimate' }, chips, minutesInput)),
+    group(t('focus.duration'), duration.element),
     group(t('focus.when'), choiceChips('day', [
       { value: today, label: t('day.today') },
       { value: addDays(today, -1), label: t('day.yesterday') },
@@ -688,17 +677,11 @@ export function openManualSession({ taskId = null, areaId = null } = {}) {
   const footer = h('div', { class: 'sheet-actions' }, h('button', { class: 'btn btn-primary', type: 'submit', form: formId }, t('focus.logSave')));
   const value = (name) => form.elements.namedItem(name)?.value ?? '';
 
-  form.addEventListener('click', (event) => {
-    const chip = event.target.closest('[data-minutes]');
-    if (!chip) return;
-    minutesInput.value = chip.dataset.minutes;
-    for (const item of chips.children) item.setAttribute('aria-pressed', String(item === chip));
-  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const minutes = parseMinutes(minutesInput.value);
+    const minutes = duration.read();
     if (!minutes) {
-      minutesInput.focus();
+      duration.focus();
       return;
     }
     const times = focus.manualTimes(value('day') || today, minutes, new Date(), settings.dayStartHour);

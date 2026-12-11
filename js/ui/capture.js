@@ -9,15 +9,15 @@ import { addIdea, deleteIdea } from '../models/ideas.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { showToast } from './toast.js';
 import { maybeRequestPersist } from './storage.js';
-import { formatDateFull, formatMinutes, placeLabel } from './format.js';
+import { formatDateFull, placeLabel } from './format.js';
 import { choiceChips } from './fields.js';
+import { durationField, MAX_ESTIMATE_MIN, QUICK_ESTIMATE_PRESETS } from './duration.js';
 
 // Quick capture: the floating «+» (inbox by default), «أضف» buttons of days and weeks, and
 // «فكرة طارئة» inside a focus session. Two taps plus typing. A new idea goes to the parking lot; an
 // English word goes to the vocabulary (the default kind on the English screens).
 // extra: fields for a new task (e.g. { trackId, areaId } from the active track card).
 
-const QUICK_ESTIMATES = [5, 15, 25, 50];
 const ENGLISH_ROUTES = ['english', 'vocab', 'flashcards', 'writing'];
 
 // The word is saved by models/english.js, loaded only when a word is captured.
@@ -41,16 +41,17 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
     class: 'input input-large', type: 'text', name: 'title', dir: 'auto', autocomplete: 'off', maxlength: '200',
     enterkeyhint: 'done', placeholder: t('capture.placeholder'), 'aria-label': t('capture.placeholder'),
   });
+  const estimate = durationField({
+    name: 'estimate', presets: QUICK_ESTIMATE_PRESETS, max: MAX_ESTIMATE_MIN, label: t('capture.estimate'),
+    none: t('capture.noEstimate'), compact: true,
+  });
   const taskFields = h('div', { class: 'capture-task' },
     h('p', { class: 'field-label' }, t('capture.where')),
     choiceChips('place', targets.map((target) => ({
       value: encodeTarget(target), label: placeLabel(target, today, settings.weekStart),
     })), encodeTarget(preset), { label: t('capture.where') }),
     h('p', { class: 'field-label' }, t('capture.estimate')),
-    choiceChips('estimate', [
-      { value: '', label: t('capture.noEstimate') },
-      ...QUICK_ESTIMATES.map((minutes) => ({ value: String(minutes), label: formatMinutes(minutes) })),
-    ], '', { label: t('capture.estimate') }));
+    estimate.element);
   const ideaHint = h('p', { class: 'field-hint', hidden: true }, t('capture.ideaHint', { date: formatDateFull(settings.strategyLockUntil ?? today) }));
   const meaning = h('input', {
     class: 'input', type: 'text', name: 'meaning', dir: 'auto', autocomplete: 'off', maxlength: '200',
@@ -77,7 +78,7 @@ export function openCapture(preset = { inbox: true }, extra = {}) {
   const read = () => ({
     title: input.value.trim(),
     target: decodeTarget(value('place')),
-    estimateMin: Number(value('estimate')) || null,
+    estimateMin: estimate.read(),
   });
 
   // An English word is typed left to right, without automatic capitals.

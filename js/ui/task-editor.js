@@ -14,11 +14,10 @@ import { universityAreaId } from '../models/university.js';
 import { openSheet, closeSheet } from './sheet.js';
 import { showToast } from './toast.js';
 import { maybeRequestPersist } from './storage.js';
-import { WEEK_ORDER, formatMinutes, placeLabel, weekdayName } from './format.js';
-import { choiceChips, group, labeled, parseMinutes } from './fields.js';
+import { WEEK_ORDER, placeLabel, weekdayName } from './format.js';
+import { choiceChips, group, labeled } from './fields.js';
+import { durationField, ESTIMATE_PRESETS, MAX_ESTIMATE_MIN } from './duration.js';
 import { openMoveSheet } from './move-sheet.js';
-
-const ESTIMATES = [5, 15, 25, 50, 90];
 
 // The full task editor (a bottom sheet).
 // openTaskEditor({ id })     edits an existing task
@@ -97,18 +96,11 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     ...tracks.map((track) => ({ value: track.id, label: track.name })),
   ], base.trackId ?? '', { label: t('editor.track') }));
 
-  // Estimate
-  const estimateInput = h('input', {
-    class: 'input input-short', type: 'number', name: 'estimateMin', min: '1', max: '600', inputmode: 'numeric',
-    value: base.estimateMin ?? '', 'aria-label': t('editor.estimateMinutes'),
+  // Estimate: from minutes to a long task, in hours and minutes
+  const estimate = durationField({
+    name: 'estimate', value: base.estimateMin ?? null, presets: ESTIMATE_PRESETS, max: MAX_ESTIMATE_MIN,
+    label: t('editor.estimate'), none: t('editor.noEstimate'),
   });
-  const estimateChips = h('div', { class: 'chip-row' }, ESTIMATES.map((minutes) => h('button', {
-    class: 'chip', type: 'button', 'data-minutes': String(minutes), 'aria-pressed': String(base.estimateMin === minutes),
-  }, formatMinutes(minutes))));
-  const syncEstimateChips = () => {
-    const value = Number(estimateInput.value);
-    for (const chip of estimateChips.children) chip.setAttribute('aria-pressed', String(Number(chip.dataset.minutes) === value));
-  };
 
   // Priority (Top-3) and its plan: first tiny step + when/where
   const priorityInput = h('input', { class: 'switch', type: 'checkbox', name: 'isPriority', role: 'switch', checked: Boolean(base.isPriority) });
@@ -191,7 +183,7 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     areaField,
     courseField,
     trackField,
-    group(t('editor.estimate'), h('div', { class: 'estimate' }, estimateChips, estimateInput)),
+    group(t('editor.estimate'), estimate.element),
     priorityRow,
     replaceBox,
     planFields,
@@ -246,15 +238,9 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
     else if (name === 'placement' || name === 'isPriority') syncPriority();
     else if (name === 'repeat') syncRepeat();
   });
-  estimateInput.addEventListener('input', syncEstimateChips);
   form.addEventListener('click', (event) => {
-    const el = event.target.closest('[data-minutes], [data-editor]');
+    const el = event.target.closest('[data-editor]');
     if (!el) return;
-    if (el.dataset.minutes) {
-      estimateInput.value = el.dataset.minutes;
-      syncEstimateChips();
-      return;
-    }
     const action = el.dataset.editor;
     if (action === 'sub-add') addSubtask();
     else if (action === 'sub-toggle') {
@@ -300,7 +286,7 @@ export function openTaskEditor({ id = null, draft = {}, focus = null, priorityPr
       areaId,
       courseId: areaId && areaId === universityId ? value('course') || null : null,
       trackId: trackField ? value('track') || null : base.trackId ?? null,
-      estimateMin: parseMinutes(estimateInput.value),
+      estimateMin: estimate.read(),
       firstStep: firstStepInput.value.trim(),
       whenWhere: whenWhereInput.value.trim(),
       notes: notesInput.value.trim(),

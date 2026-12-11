@@ -2,6 +2,17 @@
 
 All notable changes to Coffee are listed here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-11
+
+Longer task estimates and sessions.
+
+### Changed
+
+- Durations are set in hours and minutes (`js/ui/duration.js`): preset chips plus two number fields, where 90 minutes become 1 hour 30 when you leave the field and a value past the maximum is capped with a hint.
+- Task estimates go up to 24 hours. Quick capture offers لاحقاً · 15د · 30د · 1س · 2س · 3س and «مدة أخرى» for hours and minutes; the task editor offers بلا تقدير · 15د · 30د · 1س · 1س 30د · 2س · 3س · 4س and the fields (before: chips up to 50 minutes in quick capture, 90 in the editor).
+- Focus sessions: the setup offers the usual lengths, 1س 30د, 2س and the task's own estimate (up to 4 hours); a manual session offers 30د to 4س and takes up to 10 hours.
+- A session logged by hand for today starts no earlier than the day start (04:00), so a long session logged early in the morning counts for today, not yesterday.
+
 ## [0.4.0] - 2026-12-10
 
 Phase 3: English.
